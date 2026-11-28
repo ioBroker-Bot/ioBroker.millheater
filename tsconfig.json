@@ -36,8 +36,7 @@
 		"inlineSourceMap": false
 	},
 	"include": [
-		"src/**/*.ts",
-		"test/**/*.ts"
+		"src/**/*.ts"
 	],
 	"exclude": [
 		"build/**",

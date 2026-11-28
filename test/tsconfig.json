@@ -1,10 +1,11 @@
 {
 	"extends": "../tsconfig.json",
 	"compilerOptions": {
-		"noImplicitAny": false,
+		//"noImplicitAny": false,
         "rootDir": "."
 	},
 	"include": [
-		"./**/*.js"
+		"./**/*.js",
+		"./**/*.ts"
 	]
 }
