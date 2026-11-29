@@ -474,7 +474,7 @@ const DEVICE_STATES = [
       type: "string",
       role: "info.name",
       read: true,
-      write: false
+      write: true
     }
   },
   {

@@ -480,7 +480,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			type: "string",
 			role: "info.name",
 			read: true,
-			write: false,
+			write: true,
 		},
 	},
 	{

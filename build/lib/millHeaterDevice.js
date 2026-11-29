@@ -238,6 +238,13 @@ class MillHeaterDevice {
             this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
           }
           break;
+        case "status.custom_name":
+          if (typeof state.val === "string") {
+            await this.setCustomName(state.val);
+          } else {
+            this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
+          }
+          break;
         default:
           this.adapter.log.debug(`Unsupported command for ${this.getStateId(id)}: ${String(state.val)}`);
           break;
@@ -773,6 +780,21 @@ class MillHeaterDevice {
     } else {
       this.adapter.log.debug(`Additional mode not updated for ${this.host}: invalid or missing API value.`);
     }
+  }
+  async setCustomName(value) {
+    if (typeof value !== "string" || !value.trim() || value.trim().length > 32) {
+      this.adapter.log.warn(`Invalid custom name for ${this.userDefinedName}: "${(0, import_utils.sanitizeLogMessage)(value)}".`);
+      return;
+    }
+    const data = await this.callApi("/set-custom-name", false, "POST", { device_name: value.trim() });
+    if (!data) {
+      this.adapter.log.error(
+        `Failed to set custom name for ${this.userDefinedName} to "${(0, import_utils.sanitizeLogMessage)(value)}".`
+      );
+      return;
+    }
+    this.setStateChanged("status.custom_name", value.trim());
+    await this.updateSlowData();
   }
   async setOperationMode(value) {
     const validModes = ["Off", "Weekly program", "Independent device", "Control individually"];

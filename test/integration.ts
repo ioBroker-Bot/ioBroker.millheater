@@ -445,12 +445,13 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 	let heatingLevelPercentage = options.heatingLevelPercentage ?? 40;
 	let limitedHeatingPower = options.limitedHeatingPower ?? 100;
 	let additionalMode = options.additionalMode ?? 3;
+	let customName = options.customName ?? "Test Heater";
 
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
 		switch (request.path) {
 			case "/status":
-				return createStatusResponse(options);
+				return createStatusResponse({ ...options, customName });
 			case "/control-status":
 				return createControlStatusResponse({
 					set_temperature: setTemperature,
@@ -491,6 +492,11 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					return { body: { status: "ok" } };
 				}
 				return { body: { status: "ok", additional_mode: additionalMode } };
+			case "/set-custom-name":
+				if (request.method === "POST" && typeof body.device_name === "string") {
+					customName = body.device_name;
+				}
+				return { body: { status: "ok" } };
 			default:
 				return { statusCode: 404, body: { status: "error" } };
 		}
@@ -1077,6 +1083,7 @@ tests.integration(path.join(__dirname, ".."), {
 					deviceState(MAC_A, "control-status.set_temperature"),
 					deviceState(MAC_A, "control-status.operation_mode"),
 					deviceState(MAC_A, "settings.temperature_calibration_offset"),
+					deviceState(MAC_A, "status.custom_name"),
 				]);
 			});
 
@@ -1164,6 +1171,59 @@ tests.integration(path.join(__dirname, ".."), {
 						"/temperature-calibration-offset",
 					);
 				}
+			});
+			it("sets a custom name and validates its length", async function (this: Mocha.Context) {
+				this.timeout(15000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "status.custom_name");
+				const endpoint = "/set-custom-name";
+
+				const stateObject = await harness.objects.getObjectAsync(stateId);
+				assert.ok(stateObject);
+				assert.strictEqual(stateObject.common.write, true);
+
+				// Test valid names, including the maximum allowed length.
+				for (const name of ["Wohnzimmer", "X".repeat(32)]) {
+					const requestPromise = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+					await harness.states.setStateAsync(stateId, {
+						val: name,
+						ack: false,
+					});
+
+					const request = await requestPromise;
+					assert.deepStrictEqual(request.body, { device_name: name });
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === name);
+				}
+
+				// Empty and whitespace-only names must be rejected.
+				for (const invalidName of ["", "   "]) {
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(stateId, {
+								val: invalidName,
+								ack: false,
+							});
+						},
+						"POST",
+						endpoint,
+					);
+				}
+
+				// Names longer than 32 characters must be rejected.
+				await mock.assertNoRequestAfter(
+					async () => {
+						await harness.states.setStateAsync(stateId, {
+							val: "X".repeat(33),
+							ack: false,
+						});
+					},
+					"POST",
+					endpoint,
+				);
+
+				assert.strictEqual(mock.countRequests("POST", endpoint), 2);
 			});
 		});
 
