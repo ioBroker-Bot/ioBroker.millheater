@@ -1,8 +1,21 @@
 {
 	"common": {
 		"name": "millheater",
-		"version": "0.2.3",
+		"version": "0.2.4",
 		"news": {
+			"0.2.4": {
+				"en": "Devices can now be renamed directly from ioBroker.",
+				"de": "Geräte können jetzt direkt über ioBroker umbenannt werden.",
+				"ru": "Теперь устройства можно переименовывать непосредственно через ioBroker.",
+				"pt": "Agora é possível renomear os dispositivos diretamente através do ioBroker.",
+				"nl": "Apparaten kunnen nu rechtstreeks via ioBroker worden hernoemd.",
+				"fr": "Les appareils peuvent désormais être renommés directement depuis ioBroker.",
+				"it": "Ora è possibile rinominare i dispositivi direttamente da ioBroker.",
+				"es": "Ahora es posible cambiar el nombre de los dispositivos directamente desde ioBroker.",
+				"pl": "Urządzenia można teraz przemianowywać bezpośrednio w ioBrokerze.",
+				"uk": "Тепер пристрої можна перейменовувати безпосередньо через ioBroker.",
+				"zh-cn": "现在可以直接通过 ioBroker 重命名设备。"
+			},
 			"0.2.3": {
 				"en": "Security and reliability improvements, along with more robust device management.",
 				"de": "Verbesserungen bei Sicherheit und Zuverlässigkeit sowie eine robustere Geräteverwaltung.",
@@ -54,19 +67,6 @@
 				"pl": "NIEKOMPATYBILNA ZMIANA: Obsługa wielu urządzeń zastępuje konfigurację pojedynczego urządzenia listą urządzeń i przenosi identyfikatory stanów przypisanych do poszczególnych urządzeń do obiektów identyfikowanych na podstawie adresu MAC. Istniejące konfiguracje i odwołania do stanów należy zaktualizować ręcznie. Więcej informacji znajduje się w README.",
 				"uk": "НЕСУМІСНА ЗМІНА: Підтримка кількох пристроїв замінює конфігурацію одного пристрою списком пристроїв і переносить ідентифікатори станів окремих пристроїв до об’єктів, ідентифікованих за MAC-адресою. Наявні конфігурації та посилання на стани потрібно оновити вручну. Докладніше див. у README.",
 				"zh-cn": "不兼容变更：多设备支持将单设备配置替换为设备列表，并将各设备专属状态的 ID 移至通过 MAC 地址标识的设备对象下。现有配置和状态引用必须手动迁移。更多信息请参阅 README。"
-			},
-			"0.1.15": {
-				"en": "State updates have been optimized to avoid unnecessary database writes and state change events.",
-				"de": "Statusaktualisierungen wurden optimiert, um unnötige Datenbankschreibvorgänge und State-Änderungsereignisse zu vermeiden.",
-				"ru": "Обновление состояний оптимизировано, чтобы избежать ненужных записей в базу данных и событий изменения состояний.",
-				"pt": "As atualizações dos estados foram otimizadas para evitar gravações desnecessárias na base de dados e eventos de alteração de estado.",
-				"nl": "Statusupdates zijn geoptimaliseerd om onnodige databasebewerkingen en statuswijzigingsgebeurtenissen te voorkomen.",
-				"fr": "Les mises à jour des états ont été optimisées afin d'éviter les écritures inutiles dans la base de données et les événements de changement d'état.",
-				"it": "Gli aggiornamenti degli stati sono stati ottimizzati per evitare scritture non necessarie nel database ed eventi di modifica degli stati.",
-				"es": "Las actualizaciones de estado se han optimizado para evitar escrituras innecesarias en la base de datos y eventos de cambio de estado.",
-				"pl": "Aktualizacje stanów zostały zoptymalizowane, aby uniknąć niepotrzebnych zapisów w bazie danych i zdarzeń zmiany stanu.",
-				"uk": "Оновлення станів оптимізовано, щоб уникнути непотрібних записів до бази даних і подій зміни станів.",
-				"zh-cn": "状态更新已得到优化，以避免不必要的数据库写入和状态变更事件。"
 			}
 		},
 		"messages": [
