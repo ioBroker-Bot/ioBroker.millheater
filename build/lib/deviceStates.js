@@ -381,6 +381,28 @@ const DEVICE_STATES = [
     }
   },
   {
+    id: "settings.commercial_lock",
+    common: {
+      name: {
+        en: "Commercial lock",
+        de: "Gewerbesperre",
+        ru: "\u041A\u043E\u043C\u043C\u0435\u0440\u0447\u0435\u0441\u043A\u0430\u044F \u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0430",
+        pt: "Bloqueio comercial",
+        nl: "Commerci\xEBle vergrendeling",
+        fr: "Verrouillage commercial",
+        it: "Blocco commerciale",
+        es: "Bloqueo comercial",
+        pl: "Blokada komercyjna",
+        uk: "\u041A\u043E\u043C\u0435\u0440\u0446\u0456\u0439\u043D\u0435 \u0431\u043B\u043E\u043A\u0443\u0432\u0430\u043D\u043D\u044F",
+        "zh-cn": "\u5546\u4E1A\u9501\u5B9A"
+      },
+      type: "boolean",
+      role: "switch.setting",
+      read: true,
+      write: true
+    }
+  },
+  {
     id: "settings.heating_level_percentage",
     common: {
       name: {

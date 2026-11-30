@@ -276,6 +276,14 @@ export class MillHeaterDevice {
 					}
 					break;
 
+				case "settings.commercial_lock":
+					if (typeof state.val === "boolean") {
+						await this.setCommercialLock(state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+					}
+					break;
+
 				case "settings.heating_level_percentage":
 					if (typeof state.val === "number") {
 						await this.setHeatingLevelPercentage(state.val);
@@ -363,8 +371,8 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		await this.getTemperatureCalibrationOffset();
 		await this.updateFastData();
+		await this.updateSlowData();
 		this.isInitialized = true;
 		this.startPolling();
 		this.adapter.log.info(`Mill device ${this.userDefinedName} (${this.deviceId} initialized at ${this.host}.`);
@@ -775,6 +783,7 @@ export class MillHeaterDevice {
 			if (status) {
 				await this.processStatus(status);
 			}
+			await this.getCommercialLock(isPolling);
 			await this.getTemperatureCalibrationOffset(isPolling);
 		} finally {
 			if (isPolling && !this.isUnloading && !this.isDisabled && !this.pollingSuspended) {
@@ -850,6 +859,20 @@ export class MillHeaterDevice {
 			this.pollingSuspended = false;
 			this.adapter.log.info(`Polling resumed for ${this.userDefinedName}: operation mode is no longer Off.`);
 			this.startPolling();
+		}
+	}
+
+	private async getCommercialLock(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getCommercialLock started for ${this.host}.`);
+		const data = await this.callApi("/commercial-lock", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		if (typeof data.value === "boolean") {
+			this.setStateChanged("settings.commercial_lock", data.value);
+		} else {
+			this.adapter.log.debug(`Commercial lock not updated for ${this.host}: invalid or missing API value.`);
 		}
 	}
 
@@ -960,6 +983,18 @@ export class MillHeaterDevice {
 		} else {
 			this.adapter.log.debug(`Additional mode not updated for ${this.host}: invalid or missing API value.`);
 		}
+	}
+
+	private async setCommercialLock(value: boolean): Promise<void> {
+		const data = await this.callApi("/commercial-lock", false, "POST", { value });
+
+		if (!data) {
+			this.adapter.log.error(`Failed to set commercial lock for ${this.userDefinedName} to ${value}.`);
+			return;
+		}
+
+		this.setStateChanged("settings.commercial_lock", value);
+		await this.getCommercialLock();
 	}
 
 	private async setCustomName(value: string): Promise<void> {

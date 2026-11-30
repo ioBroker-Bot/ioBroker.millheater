@@ -386,6 +386,28 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 	{
+		id: "settings.commercial_lock",
+		common: {
+			name: {
+				en: "Commercial lock",
+				de: "Gewerbesperre",
+				ru: "Коммерческая блокировка",
+				pt: "Bloqueio comercial",
+				nl: "Commerciële vergrendeling",
+				fr: "Verrouillage commercial",
+				it: "Blocco commerciale",
+				es: "Bloqueo comercial",
+				pl: "Blokada komercyjna",
+				uk: "Комерційне блокування",
+				"zh-cn": "商业锁定",
+			},
+			type: "boolean",
+			role: "switch.setting",
+			read: true,
+			write: true,
+		},
+	},
+	{
 		id: "settings.heating_level_percentage",
 		common: {
 			name: {
