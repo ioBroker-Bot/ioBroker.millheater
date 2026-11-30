@@ -36,6 +36,18 @@ export interface HeaterStatus {
 	macAddress: string | undefined;
 }
 
+// Settings returned by the Mill API for open-window detection.
+interface OpenWindowSettings {
+	enabled: boolean;
+	drop_temperature_threshold: number;
+	drop_time_range: number;
+	increase_temperature_threshold: number;
+	increase_time_range: number | undefined;
+	max_time: number;
+}
+
+type OpenWindowSettingKey = keyof OpenWindowSettings;
+
 /** Functions provided by the adapter for managing the device object tree. */
 export interface MillHeaterDeviceCallbacks {
 	/** Registers the MAC-based ID and handles duplicate IDs or an ID change. */
@@ -125,6 +137,7 @@ export class MillHeaterDevice {
 	private isInitialized = false;
 	private isObjectsCreated = false;
 	private modelName = "";
+	private openWindowSettings: OpenWindowSettings | undefined;
 	private pendingStateChanges = 0;
 	private pollingSuspended = false;
 	private writeQueueOverflowLogged = false;
@@ -311,6 +324,54 @@ export class MillHeaterDevice {
 				case "settings.temperature_calibration_offset":
 					if (typeof state.val === "number") {
 						await this.setTemperatureCalibrationOffset(state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
+				case "settings.open_window.enabled":
+					if (typeof state.val === "boolean") {
+						await this.setOpenWindowSetting("enabled", state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+					}
+					break;
+
+				case "settings.open_window.drop_temperature_threshold":
+					if (typeof state.val === "number") {
+						await this.setOpenWindowSetting("drop_temperature_threshold", state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
+				case "settings.open_window.drop_time_range":
+					if (typeof state.val === "number") {
+						await this.setOpenWindowSetting("drop_time_range", state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
+				case "settings.open_window.increase_temperature_threshold":
+					if (typeof state.val === "number") {
+						await this.setOpenWindowSetting("increase_temperature_threshold", state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
+				case "settings.open_window.increase_time_range":
+					if (typeof state.val === "number") {
+						await this.setOpenWindowSetting("increase_time_range", state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
+				case "settings.open_window.max_time":
+					if (typeof state.val === "number") {
+						await this.setOpenWindowSetting("max_time", state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
 					}
@@ -793,6 +854,7 @@ export class MillHeaterDevice {
 			}
 			await this.getChildLock(isPolling);
 			await this.getCommercialLock(isPolling);
+			await this.getOpenWindow(isPolling);
 			await this.getTemperatureCalibrationOffset(isPolling);
 		} finally {
 			if (isPolling && !this.isUnloading && !this.isDisabled && !this.pollingSuspended) {
@@ -951,6 +1013,70 @@ export class MillHeaterDevice {
 		this.adapter.log.debug(`Control status response processed for ${this.host}.`);
 	}
 
+	private async getOpenWindow(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getOpenWindow started for ${this.host}.`);
+		const data = await this.callApi("/open-window", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		const dropTemperatureThreshold =
+			typeof data.drop_temperature_threshold === "number" ? data.drop_temperature_threshold : undefined;
+		const dropTimeRange =
+			typeof data.drop_time_range === "number" && Number.isInteger(data.drop_time_range)
+				? data.drop_time_range
+				: undefined;
+		const increaseTemperatureThreshold =
+			typeof data.increase_temperature_threshold === "number" &&
+			Number.isInteger(data.increase_temperature_threshold)
+				? data.increase_temperature_threshold
+				: undefined;
+		const increaseTimeRange = typeof data.increase_time_range === "number" ? data.increase_time_range : undefined;
+		const maxTime = typeof data.max_time === "number" ? data.max_time : undefined;
+
+		if (
+			typeof data.enabled !== "boolean" ||
+			dropTemperatureThreshold === undefined ||
+			dropTimeRange === undefined ||
+			increaseTemperatureThreshold === undefined ||
+			increaseTimeRange === undefined ||
+			maxTime === undefined
+		) {
+			this.adapter.log.debug(`Open window settings not updated for ${this.host}: invalid or missing API values.`);
+			return;
+		}
+
+		const settings: OpenWindowSettings = {
+			enabled: data.enabled,
+			drop_temperature_threshold: dropTemperatureThreshold,
+			drop_time_range: dropTimeRange,
+			increase_temperature_threshold: increaseTemperatureThreshold,
+			increase_time_range: increaseTimeRange,
+			max_time: maxTime,
+		};
+
+		this.openWindowSettings = settings;
+
+		const values: Array<[string, ioBroker.StateValue | undefined]> = [
+			["settings.open_window.enabled", settings.enabled],
+			["settings.open_window.drop_temperature_threshold", settings.drop_temperature_threshold],
+			["settings.open_window.drop_time_range", settings.drop_time_range],
+			["settings.open_window.increase_temperature_threshold", settings.increase_temperature_threshold],
+			["settings.open_window.increase_time_range", settings.increase_time_range],
+			["settings.open_window.max_time", settings.max_time],
+		];
+
+		for (const [id, value] of values) {
+			if (value !== undefined) {
+				this.setStateChanged(id, value);
+			} else {
+				this.adapter.log.debug(`${id} not updated for ${this.host}: invalid or missing API value.`);
+			}
+		}
+
+		this.adapter.log.debug(`Open window settings response processed for ${this.host}.`);
+	}
+
 	private async getTemperatureCalibrationOffset(skipIfBusy = false): Promise<void> {
 		const data = await this.callApi("/temperature-calibration-offset", skipIfBusy);
 		if (!data) {
@@ -1046,6 +1172,89 @@ export class MillHeaterDevice {
 		}
 		this.setStateChanged("status.custom_name", value.trim());
 		await this.updateSlowData();
+	}
+
+	private async setOpenWindowSetting(key: OpenWindowSettingKey, value: boolean | number): Promise<void> {
+		const stateId = this.getStateId(`settings.open_window.${key}`);
+		const isIntegerSetting = key === "drop_time_range" || key === "increase_temperature_threshold";
+
+		// Validate the requested value.
+		if (key === "enabled") {
+			if (typeof value !== "boolean") {
+				this.adapter.log.warn(`Invalid value for ${stateId}: expected a boolean.`);
+				return;
+			}
+		} else {
+			if (typeof value !== "number" || !Number.isFinite(value)) {
+				this.adapter.log.warn(`Invalid value for ${stateId}: expected a number.`);
+				return;
+			}
+
+			if (isIntegerSetting && !Number.isInteger(value)) {
+				this.adapter.log.warn(`Invalid value for ${stateId}: expected an integer.`);
+				return;
+			}
+		}
+
+		if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
+			return;
+		}
+
+		try {
+			// Load the current configuration if it has not been read yet.
+			if (!this.openWindowSettings) {
+				await this.getOpenWindow();
+			}
+
+			if (!this.openWindowSettings) {
+				this.adapter.log.error(
+					`Cannot set open window setting for ${this.userDefinedName}: current configuration is unavailable.`,
+				);
+				return;
+			}
+
+			// Serialize configuration changes to prevent concurrent writes from overwriting each other.
+			const updated = await this.apiMutex.runExclusive(async (): Promise<boolean> => {
+				if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
+					return false;
+				}
+
+				const currentSettings = this.openWindowSettings;
+				if (!currentSettings) {
+					return false;
+				}
+
+				const nextSettings: OpenWindowSettings = {
+					...currentSettings,
+					[key]: value,
+				};
+
+				const data = await this.performApiRequest("/open-window", "POST", nextSettings);
+
+				if (!data) {
+					this.adapter.log.error(`Failed to set open window setting ${key} for ${this.userDefinedName}.`);
+					return false;
+				}
+
+				this.openWindowSettings = nextSettings;
+				this.setStateChanged(`settings.open_window.${key}`, value);
+				return true;
+			});
+
+			// Read back the complete configuration after a successful write.
+			if (updated) {
+				await this.getOpenWindow();
+			}
+		} catch (error) {
+			if (error === E_CANCELED) {
+				this.adapter.log.debug(`Open window write canceled for ${this.userDefinedName} during shutdown.`);
+				return;
+			}
+
+			this.adapter.log.error(
+				`Error setting open window configuration for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
 	}
 
 	private async setOperationMode(value: string): Promise<void> {

@@ -26,7 +26,8 @@ const DEVICE_CHANNELS = [
   ["control-status", "Control status"],
   ["info", "Information"],
   ["status", "Status"],
-  ["settings", "Settings"]
+  ["settings", "Settings"],
+  ["settings.open_window", "Open window settings"]
 ];
 const DEVICE_STATES = [
   // Device information added for multi-device support.
@@ -496,6 +497,142 @@ const DEVICE_STATES = [
       min: -30,
       max: 30,
       unit: "\xB0C"
+    }
+  },
+  {
+    id: "settings.open_window.enabled",
+    common: {
+      name: {
+        en: "Open-window detection enabled",
+        de: "Fenster-offen-Erkennung aktiviert",
+        ru: "\u041E\u0431\u043D\u0430\u0440\u0443\u0436\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0433\u043E \u043E\u043A\u043D\u0430 \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u043E",
+        pt: "Dete\xE7\xE3o de janela aberta ativada",
+        nl: "Openraamdetectie ingeschakeld",
+        fr: "D\xE9tection de fen\xEAtre ouverte activ\xE9e",
+        it: "Rilevamento finestra aperto attivato",
+        es: "Detecci\xF3n de ventana abierta activada",
+        pl: "Wykrywanie otwartego okna w\u0142\u0105czone",
+        uk: "\u0412\u0438\u044F\u0432\u043B\u0435\u043D\u043D\u044F \u0432\u0456\u0434\u043A\u0440\u0438\u0442\u043E\u0433\u043E \u0432\u0456\u043A\u043D\u0430 \u0443\u0432\u0456\u043C\u043A\u043D\u0435\u043D\u043E",
+        "zh-cn": "\u5DF2\u542F\u7528\u5F00\u7A97\u68C0\u6D4B"
+      },
+      type: "boolean",
+      role: "switch.setting",
+      read: true,
+      write: true
+    }
+  },
+  {
+    id: "settings.open_window.drop_temperature_threshold",
+    common: {
+      name: {
+        en: "Required temperature drop in degrees Celsius",
+        de: "Erforderlicher Temperaturabfall in Grad Celsius",
+        ru: "\u041D\u0435\u043E\u0431\u0445\u043E\u0434\u0438\u043C\u043E\u0435 \u0441\u043D\u0438\u0436\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u044B \u0432 \u0433\u0440\u0430\u0434\u0443\u0441\u0430\u0445 \u0426\u0435\u043B\u044C\u0441\u0438\u044F",
+        pt: "Queda de temperatura necess\xE1ria em graus Celsius",
+        nl: "Vereiste temperatuurdaling in graden Celsius",
+        fr: "Baisse de temp\xE9rature requise en degr\xE9s Celsius",
+        it: "Calo di temperatura richiesto in gradi Celsius",
+        es: "Descenso de temperatura necesario en grados Celsius",
+        pl: "Wymagany spadek temperatury w stopniach Celsjusza",
+        uk: "\u041D\u0435\u043E\u0431\u0445\u0456\u0434\u043D\u0435 \u0437\u043D\u0438\u0436\u0435\u043D\u043D\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0438 \u0432 \u0433\u0440\u0430\u0434\u0443\u0441\u0430\u0445 \u0426\u0435\u043B\u044C\u0441\u0456\u044F",
+        "zh-cn": "\u6240\u9700\u6E29\u5EA6\u4E0B\u964D\u5E45\u5EA6\uFF08\u6444\u6C0F\u5EA6\uFF09"
+      },
+      type: "number",
+      role: "value.temperature",
+      read: true,
+      write: true,
+      unit: "\xB0C"
+    }
+  },
+  {
+    id: "settings.open_window.drop_time_range",
+    common: {
+      name: {
+        en: "Expected time range for the temperature drop",
+        de: "Erwarteter Zeitraum f\xFCr den Temperaturabfall",
+        ru: "\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0434\u043B\u044F \u0441\u043D\u0438\u0436\u0435\u043D\u0438\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u044B",
+        pt: "Intervalo de tempo esperado para a queda de temperatura",
+        nl: "Verwacht tijdsbestek voor de temperatuurdaling",
+        fr: "Intervalle de temps pr\xE9vu pour la baisse de temp\xE9rature",
+        it: "Intervallo di tempo previsto per il calo della temperatura",
+        es: "Intervalo de tiempo previsto para el descenso de temperatura",
+        pl: "Oczekiwany przedzia\u0142 czasu spadku temperatury",
+        uk: "\u041E\u0447\u0456\u043A\u0443\u0432\u0430\u043D\u0438\u0439 \u043F\u0440\u043E\u043C\u0456\u0436\u043E\u043A \u0447\u0430\u0441\u0443 \u0434\u043B\u044F \u0437\u043D\u0438\u0436\u0435\u043D\u043D\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0438",
+        "zh-cn": "\u6E29\u5EA6\u4E0B\u964D\u7684\u9884\u671F\u65F6\u95F4\u8303\u56F4"
+      },
+      type: "number",
+      role: "value.interval",
+      read: true,
+      write: true,
+      unit: "s"
+    }
+  },
+  {
+    id: "settings.open_window.increase_temperature_threshold",
+    common: {
+      name: {
+        en: "Increase temperature threshold",
+        de: "Schwellwert f\xFCr den Temperaturanstieg",
+        ru: "\u041F\u043E\u0440\u043E\u0433 \u043F\u043E\u0432\u044B\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u044B",
+        pt: "Limite de aumento da temperatura",
+        nl: "Drempelwaarde voor temperatuurstijging",
+        fr: "Seuil d'augmentation de temp\xE9rature",
+        it: "Soglia di aumento della temperatura",
+        es: "Umbral de aumento de temperatura",
+        pl: "Pr\xF3g wzrostu temperatury",
+        uk: "\u041F\u043E\u0440\u043E\u0433 \u043F\u0456\u0434\u0432\u0438\u0449\u0435\u043D\u043D\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0438",
+        "zh-cn": "\u6E29\u5EA6\u4E0A\u5347\u9608\u503C"
+      },
+      type: "number",
+      role: "value",
+      read: true,
+      write: true
+    }
+  },
+  {
+    id: "settings.open_window.increase_time_range",
+    common: {
+      name: {
+        en: "Expected time range for the temperature increase",
+        de: "Erwarteter Zeitraum f\xFCr den Temperaturanstieg",
+        ru: "\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0434\u043B\u044F \u043F\u043E\u0432\u044B\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u044B",
+        pt: "Intervalo de tempo esperado para o aumento da temperatura",
+        nl: "Verwacht tijdsbestek voor de temperatuurstijging",
+        fr: "Intervalle de temps pr\xE9vu pour l'augmentation de temp\xE9rature",
+        it: "Intervallo di tempo previsto per l'aumento della temperatura",
+        es: "Intervalo de tiempo previsto para el aumento de temperatura",
+        pl: "Oczekiwany przedzia\u0142 czasu wzrostu temperatury",
+        uk: "\u041E\u0447\u0456\u043A\u0443\u0432\u0430\u043D\u0438\u0439 \u043F\u0440\u043E\u043C\u0456\u0436\u043E\u043A \u0447\u0430\u0441\u0443 \u0434\u043B\u044F \u043F\u0456\u0434\u0432\u0438\u0449\u0435\u043D\u043D\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0438",
+        "zh-cn": "\u6E29\u5EA6\u4E0A\u5347\u7684\u9884\u671F\u65F6\u95F4\u8303\u56F4"
+      },
+      type: "number",
+      role: "value.interval",
+      read: true,
+      write: true,
+      unit: "s"
+    }
+  },
+  {
+    id: "settings.open_window.max_time",
+    common: {
+      name: {
+        en: "Maximum duration of open-window activity",
+        de: "Maximale Dauer der Fenster-offen-Aktivit\xE4t",
+        ru: "\u041C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u0430\u044F \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0441\u0442\u0438 \u043E\u0431\u043D\u0430\u0440\u0443\u0436\u0435\u043D\u0438\u044F \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u0433\u043E \u043E\u043A\u043D\u0430",
+        pt: "Dura\xE7\xE3o m\xE1xima da atividade de dete\xE7\xE3o de janela aberta",
+        nl: "Maximale duur van openraamactiviteit",
+        fr: "Dur\xE9e maximale d'activit\xE9 de d\xE9tection de fen\xEAtre ouverte",
+        it: "Durata massima dell'attivit\xE0 di rilevamento finestra aperta",
+        es: "Duraci\xF3n m\xE1xima de la actividad de detecci\xF3n de ventana abierta",
+        pl: "Maksymalny czas aktywno\u015Bci wykrywania otwartego okna",
+        uk: "\u041C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u0430 \u0442\u0440\u0438\u0432\u0430\u043B\u0456\u0441\u0442\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0441\u0442\u0456 \u0432\u0438\u044F\u0432\u043B\u0435\u043D\u043D\u044F \u0432\u0456\u0434\u043A\u0440\u0438\u0442\u043E\u0433\u043E \u0432\u0456\u043A\u043D\u0430",
+        "zh-cn": "\u5F00\u7A97\u68C0\u6D4B\u7684\u6700\u957F\u6D3B\u52A8\u6301\u7EED\u65F6\u95F4"
+      },
+      type: "number",
+      role: "value.interval",
+      read: true,
+      write: true,
+      unit: "s"
     }
   },
   // STATUS

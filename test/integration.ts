@@ -40,6 +40,14 @@ interface DeviceMockOptions extends StatusResponseOptions {
 	controlStatusOverrides?: Record<string, unknown>;
 	childLock?: boolean;
 	commercialLock?: boolean;
+	openWindow?: {
+		enabled?: boolean;
+		dropTemperatureThreshold?: number;
+		dropTimeRange?: number;
+		increaseTemperatureThreshold?: number;
+		increaseTimeRange?: number;
+		maxTime?: number;
+	};
 }
 
 interface TimingOptions {
@@ -451,6 +459,15 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 	let childLock = options.childLock ?? false;
 	let commercialLock = options.commercialLock ?? false;
 
+	const openWindowSettings = {
+		enabled: options.openWindow?.enabled ?? true,
+		drop_temperature_threshold: options.openWindow?.dropTemperatureThreshold ?? 5,
+		drop_time_range: options.openWindow?.dropTimeRange ?? 900,
+		increase_temperature_threshold: options.openWindow?.increaseTemperatureThreshold ?? 3,
+		increase_time_range: options.openWindow?.increaseTimeRange ?? 900,
+		max_time: options.openWindow?.maxTime ?? 3600,
+	};
+
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
 		switch (request.path) {
@@ -508,6 +525,36 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					return { body: { status: "ok" } };
 				}
 				return { body: { status: "ok", value: commercialLock } };
+			case "/open-window":
+				if (request.method === "POST") {
+					if (typeof body.enabled === "boolean") {
+						openWindowSettings.enabled = body.enabled;
+					}
+					if (typeof body.drop_temperature_threshold === "number") {
+						openWindowSettings.drop_temperature_threshold = body.drop_temperature_threshold;
+					}
+					if (typeof body.drop_time_range === "number") {
+						openWindowSettings.drop_time_range = body.drop_time_range;
+					}
+					if (typeof body.increase_temperature_threshold === "number") {
+						openWindowSettings.increase_temperature_threshold = body.increase_temperature_threshold;
+					}
+					if (typeof body.increase_time_range === "number") {
+						openWindowSettings.increase_time_range = body.increase_time_range;
+					}
+					if (typeof body.max_time === "number") {
+						openWindowSettings.max_time = body.max_time;
+					}
+
+					return { body: { status: "ok" } };
+				}
+
+				return {
+					body: {
+						status: "ok",
+						...openWindowSettings,
+					},
+				};
 			case "/set-custom-name":
 				if (request.method === "POST" && typeof body.device_name === "string") {
 					customName = body.device_name;
@@ -593,10 +640,10 @@ async function seedDeviceTree(
 
 	const modelSpecificValues = options.seedAllModelStates
 		? {
-				heating_level_percentage: 60,
-				limited_heating_power: 80,
-				additional_mode: 3,
-			}
+			heating_level_percentage: 60,
+			limited_heating_power: 80,
+			additional_mode: 3,
+		}
 		: options.seedOilState
 			? { heating_level_percentage: 60 }
 			: {};
@@ -1894,7 +1941,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const configuredHost = root.native.host;
 				assert.ok(
 					configuredHost === `127.0.0.1:${getServerPort(serverA)}` ||
-						configuredHost === `127.0.0.1:${getServerPort(serverB)}`,
+					configuredHost === `127.0.0.1:${getServerPort(serverB)}`,
 					"The MAC tree must retain exactly one of the configured hosts.",
 				);
 				assert.strictEqual(
@@ -2940,6 +2987,210 @@ tests.integration(path.join(__dirname, ".."), {
 					mock.countRequests("POST", endpoint),
 					writesBeforeInvalid,
 					"Invalid values must not be sent to the Mill API.",
+				);
+			});
+		});
+		suite("27 - Open window", getHarness => {
+			let server: http.Server | undefined;
+			let mock: TrackedServer;
+
+			const initialSettings = {
+				enabled: true,
+				drop_temperature_threshold: 5,
+				drop_time_range: 900,
+				increase_temperature_threshold: 3,
+				increase_time_range: 900,
+				max_time: 3600,
+			};
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("27 - Open window");
+
+				const harness = getTestHarness(getHarness);
+
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					openWindow: {
+						enabled: initialSettings.enabled,
+						dropTemperatureThreshold: initialSettings.drop_temperature_threshold,
+						dropTimeRange: initialSettings.drop_time_range,
+						increaseTemperatureThreshold: initialSettings.increase_temperature_threshold,
+						increaseTimeRange: initialSettings.increase_time_range,
+						maxTime: initialSettings.max_time,
+					},
+				});
+
+				server = mock.server;
+				const port = await startTestServer(server);
+
+				await configureHarness(harness, [deviceConfig("Open window test", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 3,
+				});
+
+				await harness.startAdapterAndWait();
+
+				await waitForStates(harness, [
+					deviceState(MAC_A, "settings.open_window.enabled"),
+					deviceState(MAC_A, "settings.open_window.drop_temperature_threshold"),
+					deviceState(MAC_A, "settings.open_window.drop_time_range"),
+					deviceState(MAC_A, "settings.open_window.increase_temperature_threshold"),
+					deviceState(MAC_A, "settings.open_window.increase_time_range"),
+					deviceState(MAC_A, "settings.open_window.max_time"),
+				]);
+			});
+
+			after(async () => closeTestServer(server));
+
+			it("reads, polls and writes the open window configuration", async function (this: Mocha.Context) {
+				this.timeout(25000);
+
+				const harness = getTestHarness(getHarness);
+				const endpoint = "/open-window";
+
+				const stateDefinitions = [
+					{ id: "settings.open_window.enabled", type: "boolean", write: true },
+					{ id: "settings.open_window.drop_temperature_threshold", type: "number", write: true },
+					{ id: "settings.open_window.drop_time_range", type: "number", write: true },
+					{ id: "settings.open_window.increase_temperature_threshold", type: "number", write: true },
+					{ id: "settings.open_window.increase_time_range", type: "number", write: true },
+					{ id: "settings.open_window.max_time", type: "number", write: true },
+					{ id: "control-status.open_window_active_now", type: "string", write: false },
+				];
+
+				// Verify the nested channel.
+				assert.ok(await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.open_window")));
+
+				// Verify all state object definitions.
+				for (const definition of stateDefinitions) {
+					const object = await harness.objects.getObjectAsync(deviceState(MAC_A, definition.id));
+
+					assert.ok(object, `${definition.id} must exist.`);
+					assert.strictEqual(object.common.type, definition.type);
+					assert.strictEqual(object.common.read, true);
+					assert.strictEqual(object.common.write, definition.write);
+				}
+
+				// The existing string state must remain unchanged.
+				const existingState = await harness.objects.getObjectAsync(
+					deviceState(MAC_A, "control-status.open_window_active_now"),
+				);
+				assert.ok(existingState);
+				assert.strictEqual(existingState.common.type, "string");
+
+				// Verify initial API read.
+				const initialGetCount = mock.countRequests("GET", endpoint);
+
+				assert.ok(initialGetCount > 0, "Open window must be read during initialization.");
+
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_A, "control-status.open_window_active_now")))
+						.val,
+					"Disabled not active now",
+				);
+
+				for (const [key, value] of Object.entries(initialSettings)) {
+					assert.strictEqual(
+						(await harness.states.getStateAsync(deviceState(MAC_A, `settings.open_window.${key}`))).val,
+						value,
+						`Unexpected initial value for ${key}.`,
+					);
+				}
+
+				// Verify slow polling.
+				await mock.waitForRequest("GET", endpoint, mock.requests.length, 10000);
+
+				assert.ok(
+					mock.countRequests("GET", endpoint) > initialGetCount,
+					"Open window must be read again during slow polling.",
+				);
+
+				// Change every parameter and verify that the complete
+				// configuration is sent with every POST request.
+				const expectedSettings: Record<string, boolean | number> = { ...initialSettings };
+
+				const changes: Array<{
+					key: keyof typeof initialSettings;
+					value: boolean | number;
+				}> = [
+						{ key: "enabled", value: false },
+						{ key: "enabled", value: true },
+						{ key: "drop_temperature_threshold", value: 4.5 },
+						{ key: "drop_time_range", value: 600 },
+						{ key: "increase_temperature_threshold", value: 2 },
+						{ key: "increase_time_range", value: 750.5 },
+						{ key: "max_time", value: 3000.5 },
+					];
+
+				for (const change of changes) {
+					const stateId = deviceState(MAC_A, `settings.open_window.${change.key}`);
+					const requestPromise = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+					await harness.states.setStateAsync(stateId, {
+						val: change.value,
+						ack: false,
+					});
+
+					const request = await requestPromise;
+
+					expectedSettings[change.key] = change.value;
+
+					assert.deepStrictEqual(
+						request.body,
+						expectedSettings,
+						`Unexpected POST body after changing ${change.key}.`,
+					);
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === change.value);
+				}
+
+				// Integer parameters must reject decimal values.
+				const invalidValues = [
+					{ id: "settings.open_window.drop_time_range", value: 600.5 },
+					{ id: "settings.open_window.increase_temperature_threshold", value: 2.5 },
+				];
+
+				for (const invalid of invalidValues) {
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(deviceState(MAC_A, invalid.id), {
+								val: invalid.value,
+								ack: false,
+							});
+						},
+						"POST",
+						endpoint,
+					);
+				}
+
+				// Invalid data types must also be rejected.
+				const invalidTypes = [
+					{ id: "settings.open_window.enabled", value: "true" },
+					{ id: "settings.open_window.drop_temperature_threshold", value: "5" },
+					{ id: "settings.open_window.increase_time_range", value: "900" },
+					{ id: "settings.open_window.max_time", value: "3600" },
+				];
+
+				for (const invalid of invalidTypes) {
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(deviceState(MAC_A, invalid.id), {
+								val: invalid.value,
+								ack: false,
+							});
+						},
+						"POST",
+						endpoint,
+					);
+				}
+
+				assert.strictEqual(
+					mock.countRequests("POST", endpoint),
+					changes.length,
+					"Only valid configuration changes must reach the Mill API.",
 				);
 			});
 		});
