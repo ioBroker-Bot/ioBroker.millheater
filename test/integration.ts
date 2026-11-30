@@ -640,10 +640,10 @@ async function seedDeviceTree(
 
 	const modelSpecificValues = options.seedAllModelStates
 		? {
-			heating_level_percentage: 60,
-			limited_heating_power: 80,
-			additional_mode: 3,
-		}
+				heating_level_percentage: 60,
+				limited_heating_power: 80,
+				additional_mode: 3,
+			}
 		: options.seedOilState
 			? { heating_level_percentage: 60 }
 			: {};
@@ -1941,7 +1941,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const configuredHost = root.native.host;
 				assert.ok(
 					configuredHost === `127.0.0.1:${getServerPort(serverA)}` ||
-					configuredHost === `127.0.0.1:${getServerPort(serverB)}`,
+						configuredHost === `127.0.0.1:${getServerPort(serverB)}`,
 					"The MAC tree must retain exactly one of the configured hosts.",
 				);
 				assert.strictEqual(
@@ -3116,14 +3116,14 @@ tests.integration(path.join(__dirname, ".."), {
 					key: keyof typeof initialSettings;
 					value: boolean | number;
 				}> = [
-						{ key: "enabled", value: false },
-						{ key: "enabled", value: true },
-						{ key: "drop_temperature_threshold", value: 4.5 },
-						{ key: "drop_time_range", value: 600 },
-						{ key: "increase_temperature_threshold", value: 2 },
-						{ key: "increase_time_range", value: 750.5 },
-						{ key: "max_time", value: 3000.5 },
-					];
+					{ key: "enabled", value: false },
+					{ key: "enabled", value: true },
+					{ key: "drop_temperature_threshold", value: 4.5 },
+					{ key: "drop_time_range", value: 600 },
+					{ key: "increase_temperature_threshold", value: 2 },
+					{ key: "increase_time_range", value: 750.5 },
+					{ key: "max_time", value: 3000.5 },
+				];
 
 				for (const change of changes) {
 					const stateId = deviceState(MAC_A, `settings.open_window.${change.key}`);
