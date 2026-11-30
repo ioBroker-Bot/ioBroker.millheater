@@ -48,6 +48,7 @@ interface DeviceMockOptions extends StatusResponseOptions {
 		increaseTimeRange?: number;
 		maxTime?: number;
 	};
+	timezoneOffset?: number;
 }
 
 interface TimingOptions {
@@ -458,6 +459,7 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 	let customName = options.customName ?? "Test Heater";
 	let childLock = options.childLock ?? false;
 	let commercialLock = options.commercialLock ?? false;
+	let timezoneOffset = options.timezoneOffset ?? 60;
 
 	const openWindowSettings = {
 		enabled: options.openWindow?.enabled ?? true,
@@ -560,6 +562,12 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					customName = body.device_name;
 				}
 				return { body: { status: "ok" } };
+			case "/timezone-offset":
+				if (request.method === "POST" && typeof body.timezone_offset === "number") {
+					timezoneOffset = body.timezone_offset;
+					return { body: { status: "ok" } };
+				}
+				return { body: { status: "ok", timezone_offset: timezoneOffset } };
 			default:
 				return { statusCode: 404, body: { status: "error" } };
 		}
@@ -3192,6 +3200,93 @@ tests.integration(path.join(__dirname, ".."), {
 					changes.length,
 					"Only valid configuration changes must reach the Mill API.",
 				);
+			});
+		});
+		suite.only("28 - Timezone offset", getHarness => {
+			let server: http.Server | undefined;
+			let mock: TrackedServer;
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("28 - Timezone offset");
+				const harness = getTestHarness(getHarness);
+
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					timezoneOffset: 60,
+				});
+				server = mock.server;
+				const port = await startTestServer(server);
+
+				await configureHarness(harness, [deviceConfig("Timezone test", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 3,
+				});
+
+				await harness.startAdapterAndWait();
+
+				await waitForState(harness, deviceState(MAC_A, "settings.timezone_offset"), state => state.val === 60);
+				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
+			});
+
+			after(async () => closeTestServer(server));
+
+			it("reads and writes the timezone offset and rejects invalid values", async function (this: Mocha.Context) {
+				this.timeout(20000);
+				logTestStart("reads and writes timezone offset");
+
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "settings.timezone_offset");
+
+				// Initial GET response must be stored correctly.
+				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, 60);
+				assert.ok(
+					mock.countRequests("GET", "/timezone-offset") > 0,
+					"The timezone offset must be read during initialization.",
+				);
+
+				// The slow polling cycle must read the value again.
+				const readsBeforePolling = mock.countRequests("GET", "/timezone-offset");
+				await mock.waitForRequest("GET", "/timezone-offset", mock.requests.length);
+				assert.ok(
+					mock.countRequests("GET", "/timezone-offset") > readsBeforePolling,
+					"The timezone offset must be read during slow polling.",
+				);
+
+				// Write a regular timezone offset.
+				const writeOffset = mock.waitForRequest("POST", "/timezone-offset", mock.requests.length);
+				await harness.states.setStateAsync(stateId, {
+					val: 65,
+					ack: false,
+				});
+
+				assert.deepStrictEqual((await writeOffset).body, {
+					timezone_offset: 65,
+				});
+
+				await waitForState(harness, stateId, state => state.ack === true && state.val === 65);
+
+				// Invalid values must not be sent to the API.
+				for (const invalidValue of [721, -841, 60.5]) {
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(stateId, {
+								val: invalidValue,
+								ack: false,
+							});
+						},
+						"POST",
+						"/timezone-offset",
+					);
+
+					assert.strictEqual(
+						mock.countRequests("POST", "/timezone-offset"),
+						1,
+						`Invalid value ${invalidValue} must not trigger a POST.`,
+					);
+				}
 			});
 		});
 	},

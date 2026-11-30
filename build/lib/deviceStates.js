@@ -500,6 +500,29 @@ const DEVICE_STATES = [
     }
   },
   {
+    id: "settings.timezone_offset",
+    common: {
+      name: {
+        en: "Timezone offset in minutes",
+        de: "Zeitzonenversatz in Minuten",
+        ru: "\u0421\u043C\u0435\u0449\u0435\u043D\u0438\u0435 \u0447\u0430\u0441\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u044F\u0441\u0430 \u0432 \u043C\u0438\u043D\u0443\u0442\u0430\u0445",
+        pt: "Deslocamento do fuso hor\xE1rio em minutos",
+        nl: "Tijdzone-offset in minuten",
+        fr: "D\xE9calage horaire en minutes",
+        it: "Offset del fuso orario in minuti",
+        es: "Desplazamiento de zona horaria en minutos",
+        pl: "Przesuni\u0119cie strefy czasowej w minutach",
+        uk: "\u0417\u0441\u0443\u0432 \u0447\u0430\u0441\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u044F\u0441\u0443 \u0432 \u0445\u0432\u0438\u043B\u0438\u043D\u0430\u0445",
+        "zh-cn": "\u65F6\u533A\u504F\u79FB\uFF08\u5206\u949F\uFF09"
+      },
+      type: "number",
+      role: "level",
+      read: true,
+      write: true,
+      unit: "min"
+    }
+  },
+  {
     id: "settings.open_window.enabled",
     common: {
       name: {
@@ -571,22 +594,23 @@ const DEVICE_STATES = [
     id: "settings.open_window.increase_temperature_threshold",
     common: {
       name: {
-        en: "Increase temperature threshold",
-        de: "Schwellwert f\xFCr den Temperaturanstieg",
-        ru: "\u041F\u043E\u0440\u043E\u0433 \u043F\u043E\u0432\u044B\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u044B",
-        pt: "Limite de aumento da temperatura",
-        nl: "Drempelwaarde voor temperatuurstijging",
-        fr: "Seuil d'augmentation de temp\xE9rature",
-        it: "Soglia di aumento della temperatura",
-        es: "Umbral de aumento de temperatura",
-        pl: "Pr\xF3g wzrostu temperatury",
-        uk: "\u041F\u043E\u0440\u043E\u0433 \u043F\u0456\u0434\u0432\u0438\u0449\u0435\u043D\u043D\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0438",
-        "zh-cn": "\u6E29\u5EA6\u4E0A\u5347\u9608\u503C"
+        en: "Expected temperature increase time",
+        de: "Erwarteter Zeitraum f\xFCr den Temperaturanstieg",
+        ru: "\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0435 \u0432\u0440\u0435\u043C\u044F \u043F\u043E\u0432\u044B\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u044B",
+        pt: "Tempo esperado para o aumento da temperatura",
+        nl: "Verwachte tijd voor temperatuurstijging",
+        fr: "Dur\xE9e pr\xE9vue de l'augmentation de temp\xE9rature",
+        it: "Tempo previsto per l'aumento della temperatura",
+        es: "Tiempo previsto para el aumento de temperatura",
+        pl: "Przewidywany czas wzrostu temperatury",
+        uk: "\u041E\u0447\u0456\u043A\u0443\u0432\u0430\u043D\u0438\u0439 \u0447\u0430\u0441 \u043F\u0456\u0434\u0432\u0438\u0449\u0435\u043D\u043D\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0438",
+        "zh-cn": "\u9884\u671F\u6E29\u5EA6\u4E0A\u5347\u65F6\u95F4"
       },
       type: "number",
       role: "value",
       read: true,
-      write: true
+      write: true,
+      unit: "s"
     }
   },
   {

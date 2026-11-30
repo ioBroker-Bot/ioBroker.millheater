@@ -329,6 +329,14 @@ export class MillHeaterDevice {
 					}
 					break;
 
+				case "settings.timezone_offset":
+					if (typeof state.val === "number") {
+						await this.setTimezoneOffset(state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
 				case "settings.open_window.enabled":
 					if (typeof state.val === "boolean") {
 						await this.setOpenWindowSetting("enabled", state.val);
@@ -856,6 +864,7 @@ export class MillHeaterDevice {
 			await this.getCommercialLock(isPolling);
 			await this.getOpenWindow(isPolling);
 			await this.getTemperatureCalibrationOffset(isPolling);
+			await this.getTimezoneOffset(isPolling);
 		} finally {
 			if (isPolling && !this.isUnloading && !this.isDisabled && !this.pollingSuspended) {
 				this.scheduleSlowPolling();
@@ -1091,6 +1100,24 @@ export class MillHeaterDevice {
 		}
 	}
 
+	private async getTimezoneOffset(skipIfBusy = false): Promise<void> {
+		const data = await this.callApi("/timezone-offset", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		if (
+			typeof data.timezone_offset === "number" &&
+			Number.isInteger(data.timezone_offset) &&
+			data.timezone_offset >= -840 &&
+			data.timezone_offset <= 720
+		) {
+			this.setStateChanged("settings.timezone_offset", data.timezone_offset);
+		} else {
+			this.adapter.log.debug(`Timezone offset not updated for ${this.host}: invalid or missing API value.`);
+		}
+	}
+
 	private async getHeatingLevelPercentage(skipIfBusy = false): Promise<void> {
 		const data = await this.callApi("/oil-heater-power", skipIfBusy);
 		if (!data) {
@@ -1288,6 +1315,24 @@ export class MillHeaterDevice {
 		}
 		this.setStateChanged("control-status.set_temperature", value);
 		await this.updateFastData();
+	}
+
+	private async setTimezoneOffset(value: number): Promise<void> {
+		if (!Number.isInteger(value) || value < -840 || value > 720) {
+			this.adapter.log.warn(
+				`Invalid timezone offset for ${this.userDefinedName}: ${value} minutes (allowed: -840 to +720).`,
+			);
+			return;
+		}
+
+		const data = await this.callApi("/timezone-offset", false, "POST", { timezone_offset: value });
+		if (!data) {
+			this.adapter.log.error(`Failed to set timezone offset for ${this.userDefinedName} to ${value} minutes.`);
+			return;
+		}
+
+		this.setStateChanged("settings.timezone_offset", value);
+		await this.getTimezoneOffset();
 	}
 
 	private async setHeatingLevelPercentage(value: number): Promise<void> {
