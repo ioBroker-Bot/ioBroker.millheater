@@ -3202,7 +3202,7 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 			});
 		});
-		suite.only("28 - Timezone offset", getHarness => {
+		suite("28 - Timezone offset", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
 
