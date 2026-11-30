@@ -217,6 +217,13 @@ class MillHeaterDevice {
             this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
           }
           break;
+        case "settings.child_lock":
+          if (typeof state.val === "boolean") {
+            await this.setChildLock(state.val);
+          } else {
+            this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+          }
+          break;
         case "settings.commercial_lock":
           if (typeof state.val === "boolean") {
             await this.setCommercialLock(state.val);
@@ -631,6 +638,7 @@ class MillHeaterDevice {
       if (status) {
         await this.processStatus(status);
       }
+      await this.getChildLock(isPolling);
       await this.getCommercialLock(isPolling);
       await this.getTemperatureCalibrationOffset(isPolling);
     } finally {
@@ -700,6 +708,18 @@ class MillHeaterDevice {
       this.pollingSuspended = false;
       this.adapter.log.info(`Polling resumed for ${this.userDefinedName}: operation mode is no longer Off.`);
       this.startPolling();
+    }
+  }
+  async getChildLock(skipIfBusy = false) {
+    this.adapter.log.debug(`getChildLock started for ${this.host}.`);
+    const data = await this.callApi("/child-lock", skipIfBusy);
+    if (!data) {
+      return;
+    }
+    if (typeof data.value === "boolean") {
+      this.setStateChanged("settings.child_lock", data.value);
+    } else {
+      this.adapter.log.debug(`Child lock not updated for ${this.host}: invalid or missing API value.`);
     }
   }
   async getCommercialLock(skipIfBusy = false) {
@@ -800,6 +820,15 @@ class MillHeaterDevice {
     } else {
       this.adapter.log.debug(`Additional mode not updated for ${this.host}: invalid or missing API value.`);
     }
+  }
+  async setChildLock(value) {
+    const data = await this.callApi("/child-lock", false, "POST", { value });
+    if (!data) {
+      this.adapter.log.error(`Failed to set child lock for ${this.userDefinedName} to ${value}.`);
+      return;
+    }
+    this.setStateChanged("settings.child_lock", value);
+    await this.getChildLock();
   }
   async setCommercialLock(value) {
     const data = await this.callApi("/commercial-lock", false, "POST", { value });

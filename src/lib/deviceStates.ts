@@ -386,6 +386,28 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 	{
+		id: "settings.child_lock",
+		common: {
+			name: {
+				en: "Child lock",
+				de: "Kindersicherung",
+				ru: "Защита от детей",
+				pt: "Bloqueio infantil",
+				nl: "Kinderslot",
+				fr: "Verrouillage enfant",
+				it: "Blocco bambini",
+				es: "Bloqueo infantil",
+				pl: "Blokada dziecięca",
+				uk: "Захист від дітей",
+				"zh-cn": "儿童锁",
+			},
+			type: "boolean",
+			role: "switch.setting",
+			read: true,
+			write: true,
+		},
+	},
+	{
 		id: "settings.commercial_lock",
 		common: {
 			name: {

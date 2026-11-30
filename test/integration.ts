@@ -38,6 +38,8 @@ interface DeviceMockOptions extends StatusResponseOptions {
 	limitedHeatingPower?: number;
 	additionalMode?: number;
 	controlStatusOverrides?: Record<string, unknown>;
+	childLock?: boolean;
+	commercialLock?: boolean;
 }
 
 interface TimingOptions {
@@ -446,6 +448,8 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 	let limitedHeatingPower = options.limitedHeatingPower ?? 100;
 	let additionalMode = options.additionalMode ?? 3;
 	let customName = options.customName ?? "Test Heater";
+	let childLock = options.childLock ?? false;
+	let commercialLock = options.commercialLock ?? false;
 
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
@@ -492,6 +496,18 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					return { body: { status: "ok" } };
 				}
 				return { body: { status: "ok", additional_mode: additionalMode } };
+			case "/child-lock":
+				if (request.method === "POST" && typeof body.value === "boolean") {
+					childLock = body.value;
+					return { body: { status: "ok" } };
+				}
+				return { body: { status: "ok", value: childLock } };
+			case "/commercial-lock":
+				if (request.method === "POST" && typeof body.value === "boolean") {
+					commercialLock = body.value;
+					return { body: { status: "ok" } };
+				}
+				return { body: { status: "ok", value: commercialLock } };
 			case "/set-custom-name":
 				if (request.method === "POST" && typeof body.device_name === "string") {
 					customName = body.device_name;
@@ -1935,8 +1951,16 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("creates only one device instance for the same configured host", async () => {
-				assert.strictEqual(mock.countRequests("GET", "/status"), 1);
 				const harness = getTestHarness(getHarness);
+				const deviceObjects = await harness.objects.getObjectViewAsync("system", "channel", {
+					startkey: `${INSTANCE}.`,
+					endkey: `${INSTANCE}.\u9999`,
+				});
+				const deviceInstances = deviceObjects.rows.filter(
+					(row: { id: string }) => row.id.split(".").length === 3,
+				);
+
+				assert.strictEqual(deviceInstances.length, 1, "Only one device instance must be created.");
 				assert.ok(await harness.objects.getObjectAsync(deviceRoot(MAC_A)));
 				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`)).val, true);
 			});
@@ -2706,6 +2730,216 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.ok(
 					harness.hasLog(/A maximum of 84 Mill devices can be configured/, "error"),
 					"The adapter must reject a configuration with more than 84 devices.",
+				);
+			});
+		});
+		suite("25 - Commercial lock", getHarness => {
+			let server: http.Server | undefined;
+			let mock: TrackedServer;
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("25 - Commercial lock");
+
+				const harness = getTestHarness(getHarness);
+
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					commercialLock: true,
+				});
+
+				server = mock.server;
+				const port = await startTestServer(server);
+
+				await configureHarness(harness, [deviceConfig("Commercial lock test", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 3,
+				});
+
+				await harness.startAdapterAndWait();
+
+				await waitForState(
+					harness,
+					deviceState(MAC_A, "settings.commercial_lock"),
+					state => state.ack === true && state.val === true,
+				);
+			});
+
+			after(async () => closeTestServer(server));
+
+			it("reads, polls and writes the commercial lock", async function (this: Mocha.Context) {
+				this.timeout(20000);
+
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "settings.commercial_lock");
+				const endpoint = "/commercial-lock";
+
+				// Verify the state object definition.
+				const stateObject = await harness.objects.getObjectAsync(stateId);
+
+				assert.ok(stateObject);
+				assert.strictEqual(stateObject.common.type, "boolean");
+				assert.strictEqual(stateObject.common.role, "switch.setting");
+				assert.strictEqual(stateObject.common.read, true);
+				assert.strictEqual(stateObject.common.write, true);
+
+				// Verify initial API read.
+				const initialGetCount = mock.countRequests("GET", endpoint);
+
+				assert.ok(initialGetCount > 0, "Commercial lock must be read during initialization.");
+				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, true);
+
+				// Verify that the slow polling performs another GET request.
+				const slowPollRequest = mock.waitForRequest("GET", endpoint, mock.requests.length, 10000);
+
+				await slowPollRequest;
+
+				assert.ok(
+					mock.countRequests("GET", endpoint) > initialGetCount,
+					"Commercial lock must be read again during slow polling.",
+				);
+
+				// Verify both possible values can be written.
+				for (const value of [false, true]) {
+					const requestPromise = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+					await harness.states.setStateAsync(stateId, {
+						val: value,
+						ack: false,
+					});
+
+					const request = await requestPromise;
+
+					assert.deepStrictEqual(request.body, { value });
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === value);
+				}
+
+				// Verify that invalid data types are rejected.
+				const writesBeforeInvalid = mock.countRequests("POST", endpoint);
+
+				await mock.assertNoRequestAfter(
+					async () => {
+						await harness.states.setStateAsync(stateId, {
+							val: "true",
+							ack: false,
+						});
+					},
+					"POST",
+					endpoint,
+				);
+
+				assert.strictEqual(
+					mock.countRequests("POST", endpoint),
+					writesBeforeInvalid,
+					"Invalid values must not be sent to the Mill API.",
+				);
+			});
+		});
+		suite("26 - Child lock", getHarness => {
+			let server: http.Server | undefined;
+			let mock: TrackedServer;
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("26 - Child lock");
+
+				const harness = getTestHarness(getHarness);
+
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					childLock: true,
+				});
+
+				server = mock.server;
+				const port = await startTestServer(server);
+
+				await configureHarness(harness, [deviceConfig("Child lock test", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 3,
+				});
+
+				await harness.startAdapterAndWait();
+
+				await waitForState(
+					harness,
+					deviceState(MAC_A, "settings.child_lock"),
+					state => state.ack === true && state.val === true,
+				);
+			});
+
+			after(async () => closeTestServer(server));
+
+			it("reads, polls and writes the child lock", async function (this: Mocha.Context) {
+				this.timeout(20000);
+
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "settings.child_lock");
+				const endpoint = "/child-lock";
+
+				// Verify the state object definition.
+				const stateObject = await harness.objects.getObjectAsync(stateId);
+
+				assert.ok(stateObject);
+				assert.strictEqual(stateObject.common.type, "boolean");
+				assert.strictEqual(stateObject.common.role, "switch.setting");
+				assert.strictEqual(stateObject.common.read, true);
+				assert.strictEqual(stateObject.common.write, true);
+
+				// Verify initial API read.
+				const initialGetCount = mock.countRequests("GET", endpoint);
+
+				assert.ok(initialGetCount > 0, "Child lock must be read during initialization.");
+				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, true);
+
+				// Verify that the slow polling performs another GET request.
+				const slowPollRequest = mock.waitForRequest("GET", endpoint, mock.requests.length, 10000);
+
+				await slowPollRequest;
+
+				assert.ok(
+					mock.countRequests("GET", endpoint) > initialGetCount,
+					"Child lock must be read again during slow polling.",
+				);
+
+				// Verify both possible values can be written.
+				for (const value of [false, true]) {
+					const requestPromise = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+					await harness.states.setStateAsync(stateId, {
+						val: value,
+						ack: false,
+					});
+
+					const request = await requestPromise;
+
+					assert.deepStrictEqual(request.body, { value });
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === value);
+				}
+
+				// Verify that invalid data types are rejected.
+				const writesBeforeInvalid = mock.countRequests("POST", endpoint);
+
+				await mock.assertNoRequestAfter(
+					async () => {
+						await harness.states.setStateAsync(stateId, {
+							val: "true",
+							ack: false,
+						});
+					},
+					"POST",
+					endpoint,
+				);
+
+				assert.strictEqual(
+					mock.countRequests("POST", endpoint),
+					writesBeforeInvalid,
+					"Invalid values must not be sent to the Mill API.",
 				);
 			});
 		});

@@ -381,6 +381,28 @@ const DEVICE_STATES = [
     }
   },
   {
+    id: "settings.child_lock",
+    common: {
+      name: {
+        en: "Child lock",
+        de: "Kindersicherung",
+        ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u043E\u0442 \u0434\u0435\u0442\u0435\u0439",
+        pt: "Bloqueio infantil",
+        nl: "Kinderslot",
+        fr: "Verrouillage enfant",
+        it: "Blocco bambini",
+        es: "Bloqueo infantil",
+        pl: "Blokada dzieci\u0119ca",
+        uk: "\u0417\u0430\u0445\u0438\u0441\u0442 \u0432\u0456\u0434 \u0434\u0456\u0442\u0435\u0439",
+        "zh-cn": "\u513F\u7AE5\u9501"
+      },
+      type: "boolean",
+      role: "switch.setting",
+      read: true,
+      write: true
+    }
+  },
+  {
     id: "settings.commercial_lock",
     common: {
       name: {
