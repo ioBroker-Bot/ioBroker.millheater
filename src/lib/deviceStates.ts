@@ -18,13 +18,14 @@ interface DeviceStateDefinition {
 	};
 }
 
-/** Channel definitions shared by every Mill device. */
+/** Channel definitions for Mill devices; model-specific channels are filtered by MillHeaterDevice. */
 export const DEVICE_CHANNELS: Array<[string, string]> = [
 	["control-status", "Control status"],
 	["info", "Information"],
 	["status", "Status"],
 	["settings", "Settings"],
 	["settings.open_window", "Open window settings"],
+	["settings.pid_parameters", "PID parameter settings"],
 ];
 
 /**
@@ -662,6 +663,119 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			read: true,
 			write: true,
 			unit: "s",
+		},
+	},
+	{
+		id: "settings.pid_parameters.kp",
+		common: {
+			name: {
+				en: "Proportional gain",
+				de: "Proportionalverstärkung",
+				ru: "Пропорциональный коэффициент",
+				pt: "Ganho proporcional",
+				nl: "Proportionele versterking",
+				fr: "Gain proportionnel",
+				it: "Guadagno proporzionale",
+				es: "Ganancia proporcional",
+				pl: "Wzmocnienie proporcjonalne",
+				uk: "Пропорційне підсилення",
+				"zh-cn": "比例增益",
+			},
+			type: "number",
+			role: "value",
+			read: true,
+			write: true,
+		},
+	},
+	{
+		id: "settings.pid_parameters.ki",
+		common: {
+			name: {
+				en: "Integral gain",
+				de: "Integralverstärkung",
+				ru: "Интегральный коэффициент",
+				pt: "Ganho integral",
+				nl: "Integrale versterking",
+				fr: "Gain intégral",
+				it: "Guadagno integrale",
+				es: "Ganancia integral",
+				pl: "Wzmocnienie całkujące",
+				uk: "Інтегральне підсилення",
+				"zh-cn": "积分增益",
+			},
+			type: "number",
+			role: "value",
+			read: true,
+			write: true,
+		},
+	},
+	{
+		id: "settings.pid_parameters.kd",
+		common: {
+			name: {
+				en: "Derivative gain",
+				de: "Differentialverstärkung",
+				ru: "Дифференциальный коэффициент",
+				pt: "Ganho derivativo",
+				nl: "Differentiële versterking",
+				fr: "Gain dérivé",
+				it: "Guadagno derivativo",
+				es: "Ganancia derivativa",
+				pl: "Wzmocnienie różniczkujące",
+				uk: "Диференційне підсилення",
+				"zh-cn": "微分增益",
+			},
+			type: "number",
+			role: "value",
+			read: true,
+			write: true,
+		},
+	},
+	{
+		id: "settings.pid_parameters.kd_filter_N",
+		common: {
+			name: {
+				en: "Derivative filter coefficient",
+				de: "Filterkoeffizient des Differentialanteils",
+				ru: "Коэффициент фильтрации дифференциальной составляющей",
+				pt: "Coeficiente do filtro derivativo",
+				nl: "Filtercoëfficiënt van de differentiële component",
+				fr: "Coefficient du filtre dérivé",
+				it: "Coefficiente del filtro derivativo",
+				es: "Coeficiente del filtro derivativo",
+				pl: "Współczynnik filtra członu różniczkującego",
+				uk: "Коефіцієнт фільтра диференційної складової",
+				"zh-cn": "微分滤波系数",
+			},
+			type: "number",
+			role: "value",
+			read: true,
+			write: true,
+		},
+	},
+	{
+		id: "settings.pid_parameters.windup_limit_percentage",
+		common: {
+			name: {
+				en: "Integral windup limit",
+				de: "Begrenzung des Integralanteils",
+				ru: "Ограничение интегральной составляющей",
+				pt: "Limite da componente integral",
+				nl: "Limiet van de integrale component",
+				fr: "Limite de la composante intégrale",
+				it: "Limite della componente integrale",
+				es: "Límite de la componente integral",
+				pl: "Limit członu całkującego",
+				uk: "Обмеження інтегральної складової",
+				"zh-cn": "积分限幅",
+			},
+			type: "number",
+			role: "value",
+			read: true,
+			write: true,
+			unit: "%",
+			min: 0,
+			max: 100,
 		},
 	},
 

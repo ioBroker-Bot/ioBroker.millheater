@@ -261,6 +261,9 @@ class Millheater extends utils.Adapter {
         }
       });
       for (const [id, name] of import_deviceStates.DEVICE_CHANNELS) {
+        if (!device.isChannelSupported(id)) {
+          continue;
+        }
         await this.setObjectNotExists(`${deviceId}.${id}`, {
           type: "channel",
           common: { name },

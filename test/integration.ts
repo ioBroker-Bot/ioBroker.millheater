@@ -48,6 +48,13 @@ interface DeviceMockOptions extends StatusResponseOptions {
 		increaseTimeRange?: number;
 		maxTime?: number;
 	};
+	pidParameters?: {
+		kp?: number;
+		ki?: number;
+		kd?: number;
+		kdFilterN?: number;
+		windupLimitPercentage?: number;
+	};
 	timezoneOffset?: number;
 }
 
@@ -470,6 +477,14 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 		max_time: options.openWindow?.maxTime ?? 3600,
 	};
 
+	const pidParameters = {
+		kp: options.pidParameters?.kp ?? 70,
+		ki: options.pidParameters?.ki ?? 0.02,
+		kd: options.pidParameters?.kd ?? 4500,
+		kd_filter_N: options.pidParameters?.kdFilterN ?? 60,
+		windup_limit_percentage: options.pidParameters?.windupLimitPercentage ?? 95,
+	};
+
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
 		switch (request.path) {
@@ -555,6 +570,33 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					body: {
 						status: "ok",
 						...openWindowSettings,
+					},
+				};
+			case "/pid-parameters":
+				if (request.method === "POST") {
+					if (typeof body.kp === "number") {
+						pidParameters.kp = body.kp;
+					}
+					if (typeof body.ki === "number") {
+						pidParameters.ki = body.ki;
+					}
+					if (typeof body.kd === "number") {
+						pidParameters.kd = body.kd;
+					}
+					if (typeof body.kd_filter_N === "number") {
+						pidParameters.kd_filter_N = body.kd_filter_N;
+					}
+					if (typeof body.windup_limit_percentage === "number") {
+						pidParameters.windup_limit_percentage = body.windup_limit_percentage;
+					}
+
+					return { body: { status: "ok" } };
+				}
+
+				return {
+					body: {
+						status: "ok",
+						...pidParameters,
 					},
 				};
 			case "/set-custom-name":
@@ -3287,6 +3329,219 @@ tests.integration(path.join(__dirname, ".."), {
 						`Invalid value ${invalidValue} must not trigger a POST.`,
 					);
 				}
+			});
+		});
+		suite("29 - PID parameters", getHarness => {
+			let panelServer: http.Server | undefined;
+			let genericServer: http.Server | undefined;
+			let panelMock: TrackedServer;
+			let genericMock: TrackedServer;
+
+			const initialParameters = {
+				kp: 70,
+				ki: 0.02,
+				kd: 4500,
+				kd_filter_N: 60,
+				windup_limit_percentage: 95,
+			};
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("29 - PID parameters");
+				const harness = getTestHarness(getHarness);
+
+				panelMock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "Mill Panel Heater",
+					customName: "PID panel",
+					pidParameters: {
+						kp: initialParameters.kp,
+						ki: initialParameters.ki,
+						kd: initialParameters.kd,
+						kdFilterN: initialParameters.kd_filter_N,
+						windupLimitPercentage: initialParameters.windup_limit_percentage,
+					},
+				});
+
+				genericMock = createDeviceMock({
+					macAddress: MAC_B,
+					modelName: "generic",
+					customName: "Generic heater",
+				});
+
+				panelServer = panelMock.server;
+				genericServer = genericMock.server;
+
+				const [panelPort, genericPort] = await Promise.all([
+					startTestServer(panelServer),
+					startTestServer(genericServer),
+				]);
+
+				await configureHarness(
+					harness,
+					[deviceConfig("PID panel", panelPort), deviceConfig("Generic heater", genericPort)],
+					{
+						apiTimeout: 1,
+						pollInterval1: 30,
+						pollInterval2: 120,
+					},
+				);
+
+				await harness.startAdapterAndWait();
+
+				for (const [key, value] of [
+					["kp", initialParameters.kp],
+					["ki", initialParameters.ki],
+					["kd", initialParameters.kd],
+					["kd_filter_N", initialParameters.kd_filter_N],
+					["windup_limit_percentage", initialParameters.windup_limit_percentage],
+				] as Array<[string, number]>) {
+					await waitForState(
+						harness,
+						deviceState(MAC_A, `settings.pid_parameters.${key}`),
+						state => state.val === value && state.ack === true,
+					);
+				}
+
+				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
+				await waitForState(harness, deviceState(MAC_B, "info.connection"), state => state.val === true);
+			});
+
+			after(async () => {
+				await Promise.all([closeTestServer(panelServer), closeTestServer(genericServer)]);
+			});
+
+			it("creates PID settings only for Panel heaters and reads all parameters", async () => {
+				const harness = getTestHarness(getHarness);
+
+				assert.ok(
+					await harness.objects.getObjectAsync(`${deviceRoot(MAC_A)}.settings.pid_parameters`),
+					"Panel heater must have the PID parameter channel.",
+				);
+
+				assert.strictEqual(
+					await harness.objects.getObjectAsync(`${deviceRoot(MAC_B)}.settings.pid_parameters`),
+					null,
+					"Generic device must not have the PID parameter channel.",
+				);
+
+				for (const [key, expectedValue] of [
+					["kp", initialParameters.kp],
+					["ki", initialParameters.ki],
+					["kd", initialParameters.kd],
+					["kd_filter_N", initialParameters.kd_filter_N],
+					["windup_limit_percentage", initialParameters.windup_limit_percentage],
+				] as Array<[string, number]>) {
+					const stateId = deviceState(MAC_A, `settings.pid_parameters.${key}`);
+					const state = await harness.states.getStateAsync(stateId);
+
+					assert.strictEqual(state?.val, expectedValue, `Unexpected value for ${key}.`);
+					assert.strictEqual(state?.ack, true, `Initial value for ${key} must be acknowledged.`);
+					assert.ok(await harness.objects.getObjectAsync(stateId), `PID state ${key} must exist.`);
+				}
+
+				assert.strictEqual(
+					panelMock.countRequests("GET", "/pid-parameters"),
+					1,
+					"Panel heater must read PID parameters once during initialization.",
+				);
+
+				assert.strictEqual(
+					genericMock.countRequests("GET", "/pid-parameters"),
+					0,
+					"Generic device must not request PID parameters.",
+				);
+
+				for (const key of ["kp", "ki", "kd", "kd_filter_N", "windup_limit_percentage"]) {
+					assert.strictEqual(
+						await harness.objects.getObjectAsync(deviceState(MAC_B, `settings.pid_parameters.${key}`)),
+						null,
+						`Generic device must not create PID state ${key}.`,
+					);
+				}
+			});
+
+			it("writes the complete PID parameter set and rejects invalid windup limits", async function (this: Mocha.Context) {
+				this.timeout(30000);
+				const harness = getTestHarness(getHarness);
+
+				const updates: Array<{
+					key: keyof typeof initialParameters;
+					value: number;
+				}> = [
+					{ key: "kp", value: 72 },
+					{ key: "ki", value: 0.03 },
+					{ key: "kd", value: 4600 },
+					{ key: "kd_filter_N", value: 65 },
+					{ key: "windup_limit_percentage", value: 90 },
+				];
+
+				let expectedParameters = { ...initialParameters };
+
+				for (const update of updates) {
+					const requestOffset = panelMock.requests.length;
+					const writePromise = panelMock.waitForRequest("POST", "/pid-parameters", requestOffset);
+					const readBackPromise = panelMock.waitForRequest("GET", "/pid-parameters", requestOffset);
+
+					await harness.states.setStateAsync(deviceState(MAC_A, `settings.pid_parameters.${update.key}`), {
+						val: update.value,
+						ack: false,
+					});
+
+					const write = await writePromise;
+
+					expectedParameters = {
+						...expectedParameters,
+						[update.key]: update.value,
+					};
+
+					assert.deepStrictEqual(
+						write.body,
+						expectedParameters,
+						`Unexpected PID parameter payload after changing ${update.key}.`,
+					);
+
+					await readBackPromise;
+
+					await waitForState(
+						harness,
+						deviceState(MAC_A, `settings.pid_parameters.${update.key}`),
+						state => state.val === update.value && state.ack === true,
+					);
+				}
+
+				const postsBeforeInvalidValue = panelMock.countRequests("POST", "/pid-parameters");
+
+				await panelMock.assertNoRequestAfter(
+					async () => {
+						await harness.states.setStateAsync(
+							deviceState(MAC_A, "settings.pid_parameters.windup_limit_percentage"),
+							{
+								val: 101,
+								ack: false,
+							},
+						);
+					},
+					"POST",
+					"/pid-parameters",
+				);
+
+				assert.strictEqual(
+					panelMock.countRequests("POST", "/pid-parameters"),
+					postsBeforeInvalidValue,
+					"An invalid windup limit must not be sent to the API.",
+				);
+
+				assert.ok(
+					harness.hasLog(/expected a value between 0 and 100/, "warn"),
+					"An invalid windup limit must be reported.",
+				);
+
+				assert.strictEqual(
+					genericMock.countRequests("POST", "/pid-parameters"),
+					0,
+					"Generic device must never receive PID parameter writes.",
+				);
 			});
 		});
 	},

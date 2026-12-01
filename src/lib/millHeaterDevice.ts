@@ -36,7 +36,9 @@ export interface HeaterStatus {
 	macAddress: string | undefined;
 }
 
-// Settings returned by the Mill API for open-window detection.
+/**
+ * Settings returned by the Mill API for open-window detection.
+ */
 interface OpenWindowSettings {
 	enabled: boolean;
 	drop_temperature_threshold: number;
@@ -47,6 +49,19 @@ interface OpenWindowSettings {
 }
 
 type OpenWindowSettingKey = keyof OpenWindowSettings;
+
+/**
+ * PID parameters returned by the Mill API for panel heaters.
+ */
+interface PidParameters {
+	kp: number;
+	ki: number;
+	kd: number;
+	kd_filter_N: number;
+	windup_limit_percentage: number;
+}
+
+type PidParameterKey = keyof PidParameters;
 
 /** Functions provided by the adapter for managing the device object tree. */
 export interface MillHeaterDeviceCallbacks {
@@ -110,11 +125,20 @@ export function detectDeviceType(modelName: string | undefined): MillDeviceType 
  * polling intervals and state updates.
  */
 export class MillHeaterDevice {
+	/** Device types required by model-specific channels; all other channels are shared by every model. */
+	private static readonly DEVICE_CHANNEL_TYPES: Partial<Record<string, MillDeviceType>> = {
+		"settings.pid_parameters": MillDeviceType.Panel,
+	};
 	/** Device types required by model-specific states; all other states are shared by every model. */
 	private static readonly DEVICE_STATE_TYPES: Partial<Record<string, MillDeviceType>> = {
 		"settings.additional_mode": MillDeviceType.WiFiSocket,
 		"settings.heating_level_percentage": MillDeviceType.Oil,
 		"settings.limited_heating_power": MillDeviceType.Panel,
+		"settings.pid_parameters.kp": MillDeviceType.Panel,
+		"settings.pid_parameters.ki": MillDeviceType.Panel,
+		"settings.pid_parameters.kd": MillDeviceType.Panel,
+		"settings.pid_parameters.kd_filter_N": MillDeviceType.Panel,
+		"settings.pid_parameters.windup_limit_percentage": MillDeviceType.Panel,
 	};
 	private static readonly MAX_API_RESPONSE_SIZE = 1024 * 1024;
 	/**
@@ -139,6 +163,7 @@ export class MillHeaterDevice {
 	private modelName = "";
 	private openWindowSettings: OpenWindowSettings | undefined;
 	private pendingStateChanges = 0;
+	private pidParameters: PidParameters | undefined;
 	private pollingSuspended = false;
 	private writeQueueOverflowLogged = false;
 
@@ -196,10 +221,22 @@ export class MillHeaterDevice {
 	}
 
 	/**
+	 * Checks whether a channel is supported by this device type.
+	 *
+	 * @param channelId - Channel ID to check.
+	 * @returns Whether the channel is supported.
+	 */
+	public isChannelSupported(channelId: string): boolean {
+		const requiredType = MillHeaterDevice.DEVICE_CHANNEL_TYPES[channelId];
+		return requiredType === undefined || detectDeviceType(this.modelName) === requiredType;
+	}
+
+	/**
 	 * Checks whether a state belongs to the model of this device.
 	 * Unrestricted states are supported by every model.
 	 *
 	 * @param stateId - State ID relative to the device root.
+	 *  @returns Whether the state is supported.
 	 */
 	public isStateSupported(stateId: string): boolean {
 		const requiredType = MillHeaterDevice.DEVICE_STATE_TYPES[stateId];
@@ -346,40 +383,26 @@ export class MillHeaterDevice {
 					break;
 
 				case "settings.open_window.drop_temperature_threshold":
-					if (typeof state.val === "number") {
-						await this.setOpenWindowSetting("drop_temperature_threshold", state.val);
-					} else {
-						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
-					}
-					break;
-
 				case "settings.open_window.drop_time_range":
-					if (typeof state.val === "number") {
-						await this.setOpenWindowSetting("drop_time_range", state.val);
-					} else {
-						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
-					}
-					break;
-
 				case "settings.open_window.increase_temperature_threshold":
-					if (typeof state.val === "number") {
-						await this.setOpenWindowSetting("increase_temperature_threshold", state.val);
-					} else {
-						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
-					}
-					break;
-
 				case "settings.open_window.increase_time_range":
-					if (typeof state.val === "number") {
-						await this.setOpenWindowSetting("increase_time_range", state.val);
-					} else {
-						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
-					}
-					break;
-
 				case "settings.open_window.max_time":
 					if (typeof state.val === "number") {
-						await this.setOpenWindowSetting("max_time", state.val);
+						const settingKey = id.substring("settings.open_window.".length) as OpenWindowSettingKey;
+						await this.setOpenWindowSetting(settingKey, state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
+				case "settings.pid_parameters.kp":
+				case "settings.pid_parameters.ki":
+				case "settings.pid_parameters.kd":
+				case "settings.pid_parameters.kd_filter_N":
+				case "settings.pid_parameters.windup_limit_percentage":
+					if (typeof state.val === "number") {
+						const parameterKey = id.substring("settings.pid_parameters.".length) as PidParameterKey;
+						await this.setPidParameter(parameterKey, state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
 					}
@@ -865,6 +888,9 @@ export class MillHeaterDevice {
 			await this.getOpenWindow(isPolling);
 			await this.getTemperatureCalibrationOffset(isPolling);
 			await this.getTimezoneOffset(isPolling);
+			if (detectDeviceType(this.modelName) === MillDeviceType.Panel) {
+				await this.getPidParameters(isPolling);
+			}
 		} finally {
 			if (isPolling && !this.isUnloading && !this.isDisabled && !this.pollingSuspended) {
 				this.scheduleSlowPolling();
@@ -1086,7 +1112,66 @@ export class MillHeaterDevice {
 		this.adapter.log.debug(`Open window settings response processed for ${this.host}.`);
 	}
 
+	private async getPidParameters(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getPidParameters started for ${this.host}.`);
+		const data = await this.callApi("/pid-parameters", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		const kp = typeof data.kp === "number" ? data.kp : undefined;
+		const ki = typeof data.ki === "number" ? data.ki : undefined;
+		const kd = typeof data.kd === "number" ? data.kd : undefined;
+		const kdFilterN = typeof data.kd_filter_N === "number" ? data.kd_filter_N : undefined;
+		const windupLimitPercentage =
+			typeof data.windup_limit_percentage === "number" &&
+			data.windup_limit_percentage >= 0 &&
+			data.windup_limit_percentage <= 100
+				? data.windup_limit_percentage
+				: undefined;
+
+		if (
+			kp === undefined ||
+			ki === undefined ||
+			kd === undefined ||
+			kdFilterN === undefined ||
+			windupLimitPercentage === undefined
+		) {
+			this.adapter.log.debug(`PID parameters not updated for ${this.host}: invalid or missing API values.`);
+			return;
+		}
+
+		const parameters: PidParameters = {
+			kp,
+			ki,
+			kd,
+			kd_filter_N: kdFilterN,
+			windup_limit_percentage: windupLimitPercentage,
+		};
+
+		this.pidParameters = parameters;
+
+		const values: Array<[string, ioBroker.StateValue | undefined]> = [
+			["settings.pid_parameters.kp", parameters.kp],
+			["settings.pid_parameters.ki", parameters.ki],
+			["settings.pid_parameters.kd", parameters.kd],
+			["settings.pid_parameters.kd_filter_N", parameters.kd_filter_N],
+			["settings.pid_parameters.windup_limit_percentage", parameters.windup_limit_percentage],
+		];
+
+		for (const [id, value] of values) {
+			if (value !== undefined) {
+				this.setStateChanged(id, value);
+			} else {
+				this.adapter.log.debug(`${id} not updated for ${this.host}: invalid or missing API value.`);
+			}
+		}
+
+		this.adapter.log.debug(`PID parameters response processed for ${this.host}.`);
+	}
+
 	private async getTemperatureCalibrationOffset(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getTemperatureCalibrationOffset started for ${this.host}.`);
 		const data = await this.callApi("/temperature-calibration-offset", skipIfBusy);
 		if (!data) {
 			return;
@@ -1101,6 +1186,7 @@ export class MillHeaterDevice {
 	}
 
 	private async getTimezoneOffset(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getTimezoneOffset started for ${this.host}.`);
 		const data = await this.callApi("/timezone-offset", skipIfBusy);
 		if (!data) {
 			return;
@@ -1119,6 +1205,7 @@ export class MillHeaterDevice {
 	}
 
 	private async getHeatingLevelPercentage(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getHeatingLevelPercentage started for ${this.host}.`);
 		const data = await this.callApi("/oil-heater-power", skipIfBusy);
 		if (!data) {
 			return;
@@ -1131,6 +1218,7 @@ export class MillHeaterDevice {
 	}
 
 	private async getLimitedHeatingPower(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getLimitedHeatingPower started for ${this.host}.`);
 		const data = await this.callApi("/limited-heating-power", skipIfBusy);
 		if (!data) {
 			return;
@@ -1143,6 +1231,7 @@ export class MillHeaterDevice {
 	}
 
 	private async getAdditionalMode(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getAdditionalMode started for ${this.host}.`);
 		const data = await this.callApi("/additional-socket-mode", skipIfBusy);
 		if (!data) {
 			return;
@@ -1280,6 +1369,90 @@ export class MillHeaterDevice {
 
 			this.adapter.log.error(
 				`Error setting open window configuration for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
+	/**
+	 * Updates a PID parameter and sends the complete parameter set to the Mill API.
+	 *
+	 * @param key - PID parameter to update.
+	 * @param value - New parameter value.
+	 */
+	private async setPidParameter(key: PidParameterKey, value: number): Promise<void> {
+		if (detectDeviceType(this.modelName) !== MillDeviceType.Panel) {
+			this.adapter.log.warn(`PID parameter can only be set for panel heaters (${this.userDefinedName}).`);
+			return;
+		}
+		const stateId = this.getStateId(`settings.pid_parameters.${key}`);
+
+		// Validate the requested value.
+		if (typeof value !== "number") {
+			this.adapter.log.warn(`Invalid value for ${stateId}: expected a number.`);
+			return;
+		}
+
+		if (key === "windup_limit_percentage" && (value < 0 || value > 100)) {
+			this.adapter.log.warn(`Invalid value for ${stateId}: expected a value between 0 and 100.`);
+			return;
+		}
+
+		if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
+			return;
+		}
+
+		try {
+			// Load the current configuration if it has not been read yet.
+			if (!this.pidParameters) {
+				await this.getPidParameters();
+			}
+
+			if (!this.pidParameters) {
+				this.adapter.log.error(
+					`Cannot set PID parameter for ${this.userDefinedName}: current configuration is unavailable.`,
+				);
+				return;
+			}
+
+			// Serialize configuration changes to prevent concurrent writes from overwriting each other.
+			const updated = await this.apiMutex.runExclusive(async (): Promise<boolean> => {
+				if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
+					return false;
+				}
+
+				const currentParameters = this.pidParameters;
+				if (!currentParameters) {
+					return false;
+				}
+
+				const nextParameters: PidParameters = {
+					...currentParameters,
+					[key]: value,
+				};
+
+				const data = await this.performApiRequest("/pid-parameters", "POST", nextParameters);
+
+				if (!data) {
+					this.adapter.log.error(`Failed to set PID parameter ${key} for ${this.userDefinedName}.`);
+					return false;
+				}
+
+				this.pidParameters = nextParameters;
+				this.setStateChanged(`settings.pid_parameters.${stateId}`, value);
+				return true;
+			});
+
+			// Read back the complete configuration after a successful write.
+			if (updated) {
+				await this.getPidParameters();
+			}
+		} catch (error) {
+			if (error === E_CANCELED) {
+				this.adapter.log.debug(`PID parameter write canceled for ${this.userDefinedName} during shutdown.`);
+				return;
+			}
+
+			this.adapter.log.error(
+				`Error setting PID parameter for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`,
 			);
 		}
 	}

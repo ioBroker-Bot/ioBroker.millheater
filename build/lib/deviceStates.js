@@ -27,7 +27,8 @@ const DEVICE_CHANNELS = [
   ["info", "Information"],
   ["status", "Status"],
   ["settings", "Settings"],
-  ["settings.open_window", "Open window settings"]
+  ["settings.open_window", "Open window settings"],
+  ["settings.pid_parameters", "PID parameter settings"]
 ];
 const DEVICE_STATES = [
   // Device information added for multi-device support.
@@ -657,6 +658,119 @@ const DEVICE_STATES = [
       read: true,
       write: true,
       unit: "s"
+    }
+  },
+  {
+    id: "settings.pid_parameters.kp",
+    common: {
+      name: {
+        en: "Proportional gain",
+        de: "Proportionalverst\xE4rkung",
+        ru: "\u041F\u0440\u043E\u043F\u043E\u0440\u0446\u0438\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442",
+        pt: "Ganho proporcional",
+        nl: "Proportionele versterking",
+        fr: "Gain proportionnel",
+        it: "Guadagno proporzionale",
+        es: "Ganancia proporcional",
+        pl: "Wzmocnienie proporcjonalne",
+        uk: "\u041F\u0440\u043E\u043F\u043E\u0440\u0446\u0456\u0439\u043D\u0435 \u043F\u0456\u0434\u0441\u0438\u043B\u0435\u043D\u043D\u044F",
+        "zh-cn": "\u6BD4\u4F8B\u589E\u76CA"
+      },
+      type: "number",
+      role: "value",
+      read: true,
+      write: true
+    }
+  },
+  {
+    id: "settings.pid_parameters.ki",
+    common: {
+      name: {
+        en: "Integral gain",
+        de: "Integralverst\xE4rkung",
+        ru: "\u0418\u043D\u0442\u0435\u0433\u0440\u0430\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442",
+        pt: "Ganho integral",
+        nl: "Integrale versterking",
+        fr: "Gain int\xE9gral",
+        it: "Guadagno integrale",
+        es: "Ganancia integral",
+        pl: "Wzmocnienie ca\u0142kuj\u0105ce",
+        uk: "\u0406\u043D\u0442\u0435\u0433\u0440\u0430\u043B\u044C\u043D\u0435 \u043F\u0456\u0434\u0441\u0438\u043B\u0435\u043D\u043D\u044F",
+        "zh-cn": "\u79EF\u5206\u589E\u76CA"
+      },
+      type: "number",
+      role: "value",
+      read: true,
+      write: true
+    }
+  },
+  {
+    id: "settings.pid_parameters.kd",
+    common: {
+      name: {
+        en: "Derivative gain",
+        de: "Differentialverst\xE4rkung",
+        ru: "\u0414\u0438\u0444\u0444\u0435\u0440\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442",
+        pt: "Ganho derivativo",
+        nl: "Differenti\xEBle versterking",
+        fr: "Gain d\xE9riv\xE9",
+        it: "Guadagno derivativo",
+        es: "Ganancia derivativa",
+        pl: "Wzmocnienie r\xF3\u017Cniczkuj\u0105ce",
+        uk: "\u0414\u0438\u0444\u0435\u0440\u0435\u043D\u0446\u0456\u0439\u043D\u0435 \u043F\u0456\u0434\u0441\u0438\u043B\u0435\u043D\u043D\u044F",
+        "zh-cn": "\u5FAE\u5206\u589E\u76CA"
+      },
+      type: "number",
+      role: "value",
+      read: true,
+      write: true
+    }
+  },
+  {
+    id: "settings.pid_parameters.kd_filter_N",
+    common: {
+      name: {
+        en: "Derivative filter coefficient",
+        de: "Filterkoeffizient des Differentialanteils",
+        ru: "\u041A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442 \u0444\u0438\u043B\u044C\u0442\u0440\u0430\u0446\u0438\u0438 \u0434\u0438\u0444\u0444\u0435\u0440\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u043E\u0441\u0442\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0439",
+        pt: "Coeficiente do filtro derivativo",
+        nl: "Filterco\xEBffici\xEBnt van de differenti\xEBle component",
+        fr: "Coefficient du filtre d\xE9riv\xE9",
+        it: "Coefficiente del filtro derivativo",
+        es: "Coeficiente del filtro derivativo",
+        pl: "Wsp\xF3\u0142czynnik filtra cz\u0142onu r\xF3\u017Cniczkuj\u0105cego",
+        uk: "\u041A\u043E\u0435\u0444\u0456\u0446\u0456\u0454\u043D\u0442 \u0444\u0456\u043B\u044C\u0442\u0440\u0430 \u0434\u0438\u0444\u0435\u0440\u0435\u043D\u0446\u0456\u0439\u043D\u043E\u0457 \u0441\u043A\u043B\u0430\u0434\u043E\u0432\u043E\u0457",
+        "zh-cn": "\u5FAE\u5206\u6EE4\u6CE2\u7CFB\u6570"
+      },
+      type: "number",
+      role: "value",
+      read: true,
+      write: true
+    }
+  },
+  {
+    id: "settings.pid_parameters.windup_limit_percentage",
+    common: {
+      name: {
+        en: "Integral windup limit",
+        de: "Begrenzung des Integralanteils",
+        ru: "\u041E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u0435 \u0438\u043D\u0442\u0435\u0433\u0440\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u043E\u0441\u0442\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0439",
+        pt: "Limite da componente integral",
+        nl: "Limiet van de integrale component",
+        fr: "Limite de la composante int\xE9grale",
+        it: "Limite della componente integrale",
+        es: "L\xEDmite de la componente integral",
+        pl: "Limit cz\u0142onu ca\u0142kuj\u0105cego",
+        uk: "\u041E\u0431\u043C\u0435\u0436\u0435\u043D\u043D\u044F \u0456\u043D\u0442\u0435\u0433\u0440\u0430\u043B\u044C\u043D\u043E\u0457 \u0441\u043A\u043B\u0430\u0434\u043E\u0432\u043E\u0457",
+        "zh-cn": "\u79EF\u5206\u9650\u5E45"
+      },
+      type: "number",
+      role: "value",
+      read: true,
+      write: true,
+      unit: "%",
+      min: 0,
+      max: 100
     }
   },
   // STATUS
